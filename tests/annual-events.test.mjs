@@ -11,7 +11,7 @@ const civil = (year, month, day) => new Date(year, month - 1, day, 12);
 const names = (year, month, day) => eventsForDate(annual, civil(year, month, day)).map(event => event.title);
 
 test('fixed annual observances recur at the year boundary without duplicate entries', () => {
-  assert.equal(annual.length, 7);
+  assert.equal(annual.length, 14);
   for (const year of [2026, 2027, 2028, 2030, 2100]) {
     assert.deepEqual(names(year, 1, 1), ["New Year's Day"]);
     assert.deepEqual(names(year, 12, 24), ['Christmas Eve']);
@@ -26,15 +26,49 @@ test('Gregorian Easter matches published dates including early and late Easters'
   }
 });
 
-test('Thanksgiving follows the requested last Thursday, including five-Thursday Novembers', () => {
-  assert.deepEqual(names(2028, 11, 23), []);
-  assert.deepEqual(names(2028, 11, 30), ['Thanksgiving']);
+test('added federal holidays follow their official dates across years', () => {
+  for (const [month, day, title] of [
+    [1, 18, 'Martin Luther King Jr. Day'],
+    [2, 15, "Washington's Birthday (Presidents' Day)"],
+    [5, 31, 'Memorial Day'],
+    [7, 4, 'Independence Day'],
+    [9, 6, 'Labor Day'],
+    [10, 11, 'Columbus Day'],
+    [11, 11, 'Veterans Day'],
+  ]) assert.ok(names(2027, month, day).includes(title), title);
+  assert.deepEqual(names(2027, 7, 5), []);
+  assert.ok(!annual.some(event => /juneteenth/i.test(event.title)));
+  const rules = [
+    [1, 1, 15, 21, 'Martin Luther King Jr. Day'],
+    [2, 1, 15, 21, "Washington's Birthday (Presidents' Day)"],
+    [5, 1, 25, 31, 'Memorial Day'],
+    [9, 1, 1, 7, 'Labor Day'],
+    [10, 1, 8, 14, 'Columbus Day'],
+  ];
+  for (let year = 2026; year <= 2100; year++) {
+    for (const [month, weekday, minimum, maximum, title] of rules) {
+      const matches = [];
+      for (let day = 1; day <= 31; day++) {
+        if (civil(year, month, day).getMonth() === month - 1 && names(year, month, day).includes(title)) matches.push(day);
+      }
+      assert.equal(matches.length, 1, `${year} ${title}`);
+      assert.equal(civil(year, month, matches[0]).getDay(), weekday);
+      assert.ok(matches[0] >= minimum && matches[0] <= maximum);
+    }
+    assert.ok(names(year, 7, 4).includes('Independence Day'));
+    assert.ok(names(year, 11, 11).includes('Veterans Day'));
+  }
+});
+
+test('Thanksgiving follows the fourth Thursday, including five-Thursday Novembers', () => {
+  assert.deepEqual(names(2028, 11, 23), ['Thanksgiving']);
+  assert.deepEqual(names(2028, 11, 30), []);
   for (let year = 2026; year <= 2100; year++) {
     const matches = [];
     for (let day = 1; day <= 30; day++) if (names(year, 11, day).includes('Thanksgiving')) matches.push(day);
     assert.equal(matches.length, 1);
     assert.equal(civil(year, 11, matches[0]).getDay(), 4);
-    assert.ok(matches[0] >= 24);
+    assert.ok(matches[0] >= 22 && matches[0] <= 28);
   }
 });
 
@@ -64,3 +98,4 @@ test('annual observances support editable labels, removal, and cancellation for 
   assert.equal(eventsForDate(changed, civil(2028, 4, 16)).find(event => event.title === 'Resurrection Sunday').active, true);
   assert.equal(eventsForDate(parseEvents(text.replace(/^active, Easter.*\n/m, '')), civil(2027, 3, 28)).some(event => event.title === 'Easter Sunday'), false);
 });
+

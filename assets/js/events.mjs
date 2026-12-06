@@ -7,12 +7,38 @@ const WEEKDAYS = new Map([
   ['friday', 5], ['fri', 5], ['saturday', 6], ['sat', 6],
 ]);
 const STATUSES = new Set(['active', 'inactive', 'cancelled', 'canceled', 'cancel']);
-const ANNUAL_RULES = new Set(['new year', 'easter', 'christmas eve', 'christmas', 'last thursday of november', 'daylight saving begins', 'daylight saving ends']);
+const ANNUAL_FIXED_DATES = new Map([
+  ['new year', [0, 1]],
+  ['independence day', [6, 4]],
+  ['veterans day', [10, 11]],
+  ['christmas eve', [11, 24]],
+  ['christmas', [11, 25]],
+]);
+const ANNUAL_WEEKDAYS = new Map([
+  ['martin luther king jr. day', [0, 1, 3]],
+  ["washington's birthday", [1, 1, 3]],
+  ['memorial day', [4, 1, -1]],
+  ['labor day', [8, 1, 1]],
+  ['columbus day', [9, 1, 2]],
+  ['thanksgiving', [10, 4, 4]],
+  ['daylight saving begins', [2, 0, 2]],
+  ['daylight saving ends', [10, 0, 1]],
+]);
+const ANNUAL_RULES = new Set([...ANNUAL_FIXED_DATES.keys(), ...ANNUAL_WEEKDAYS.keys(), 'easter']);
 
 function annualDate(rule, year) {
-  if (rule === 'new year') return new Date(year, 0, 1);
-  if (rule === 'christmas eve') return new Date(year, 11, 24);
-  if (rule === 'christmas') return new Date(year, 11, 25);
+  const fixed = ANNUAL_FIXED_DATES.get(rule);
+  if (fixed) return new Date(year, fixed[0], fixed[1]);
+  const weekly = ANNUAL_WEEKDAYS.get(rule);
+  if (weekly) {
+    const [month, weekday, ordinal] = weekly;
+    if (ordinal === -1) {
+      const last = new Date(year, month + 1, 0);
+      return new Date(year, month, last.getDate() - (last.getDay() - weekday + 7) % 7);
+    }
+    const first = new Date(year, month, 1);
+    return new Date(year, month, 1 + (weekday - first.getDay() + 7) % 7 + (ordinal - 1) * 7);
+  }
   if (rule === 'easter') {
     const a = year % 19;
     const b = Math.floor(year / 100);
@@ -29,13 +55,7 @@ function annualDate(rule, year) {
     const value = h + l - 7 * m + 114;
     return new Date(year, Math.floor(value / 31) - 1, value % 31 + 1);
   }
-  if (rule === 'last thursday of november') {
-    const last = new Date(year, 11, 0);
-    return new Date(year, 10, last.getDate() - (last.getDay() + 3) % 7);
-  }
-  const month = rule === 'daylight saving begins' ? 2 : 10;
-  const first = new Date(year, month, 1);
-  return new Date(year, month, 1 + (7 - first.getDay()) % 7 + (month === 2 ? 7 : 0));
+  return null;
 }
 
 function invalid(file, line, message) {
@@ -170,3 +190,4 @@ export function regularFooterEvents(events) {
   return events.filter(event => event.action === 'event' && ['weekly', 'monthly'].includes(event.recurrence) && event.active && event.showInFooter)
     .sort((a, b) => a.weekday - b.weekday || compareEvents(a, b));
 }
+
