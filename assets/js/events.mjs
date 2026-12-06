@@ -7,6 +7,36 @@ const WEEKDAYS = new Map([
   ['friday', 5], ['fri', 5], ['saturday', 6], ['sat', 6],
 ]);
 const STATUSES = new Set(['active', 'inactive', 'cancelled', 'canceled', 'cancel']);
+const ANNUAL_RULES = new Set(['new year', 'easter', 'christmas eve', 'christmas', 'last thursday of november', 'daylight saving begins', 'daylight saving ends']);
+
+function annualDate(rule, year) {
+  if (rule === 'new year') return new Date(year, 0, 1);
+  if (rule === 'christmas eve') return new Date(year, 11, 24);
+  if (rule === 'christmas') return new Date(year, 11, 25);
+  if (rule === 'easter') {
+    const a = year % 19;
+    const b = Math.floor(year / 100);
+    const c = year % 100;
+    const d = Math.floor(b / 4);
+    const e = b % 4;
+    const f = Math.floor((b + 8) / 25);
+    const g = Math.floor((b - f + 1) / 3);
+    const h = (19 * a + b - d - g + 15) % 30;
+    const i = Math.floor(c / 4);
+    const k = c % 4;
+    const l = (32 + 2 * e + 2 * i - h - k) % 7;
+    const m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const value = h + l - 7 * m + 114;
+    return new Date(year, Math.floor(value / 31) - 1, value % 31 + 1);
+  }
+  if (rule === 'last thursday of november') {
+    const last = new Date(year, 11, 0);
+    return new Date(year, 10, last.getDate() - (last.getDay() + 3) % 7);
+  }
+  const month = rule === 'daylight saving begins' ? 2 : 10;
+  const first = new Date(year, month, 1);
+  return new Date(year, month, 1 + (7 - first.getDay()) % 7 + (month === 2 ? 7 : 0));
+}
 
 function invalid(file, line, message) {
   const error = new Error(`${file}, line ${line}: ${message}`);
@@ -33,6 +63,8 @@ function parseDate(value) {
 
 function parseRecurrence(value) {
   const normalized = value.trim().replace(/\s+/g, ' ');
+  const annualRule = normalized.toLowerCase();
+  if (ANNUAL_RULES.has(annualRule)) return { recurrence: 'annual', annualRule, weekday: null, day: normalized, date: null, ordinals: [] };
   const weekday = WEEKDAYS.get(normalized.toLowerCase());
   if (weekday !== undefined) return { recurrence: 'weekly', weekday, day: DAY_NAMES[weekday], date: null, ordinals: [] };
   const date = parseDate(normalized);
@@ -87,7 +119,7 @@ export function parseEvents(text, { file = 'events.csv' } = {}) {
     if (!title) invalid(file, line, 'Enter an event title.');
     const action = status === 'cancel' ? 'cancel' : 'event';
     if (action === 'cancel' && recurrence.recurrence !== 'dated') invalid(file, line, 'A cancel override needs one specific MM/DD/YY date.');
-    if (showInFooter && (recurrence.recurrence === 'dated' || action === 'cancel')) invalid(file, line, 'Only recurring events can have show_in_footer set to yes.');
+    if (showInFooter && !['weekly', 'monthly'].includes(recurrence.recurrence)) invalid(file, line, 'Only recurring events in the weekly or monthly schedule can have show_in_footer set to yes.');
     return { ...recurrence, ...time, title, name: title, active: status === 'active', showInFooter, action, line };
   });
   for (const override of events.filter(event => event.action === 'cancel')) {
@@ -106,6 +138,7 @@ function localDate(value) {
 
 function matchesDate(event, date) {
   if (event.recurrence === 'dated') return event.date === toISODate(date);
+  if (event.recurrence === 'annual') return toISODate(annualDate(event.annualRule, date.getFullYear())) === toISODate(date);
   if (event.weekday !== date.getDay()) return false;
   if (event.recurrence === 'weekly') return true;
   const occurrence = Math.floor((date.getDate() - 1) / 7) + 1;
@@ -134,6 +167,6 @@ export function eventsForDate(events, date) {
 }
 
 export function regularFooterEvents(events) {
-  return events.filter(event => event.action === 'event' && event.recurrence !== 'dated' && event.active && event.showInFooter)
+  return events.filter(event => event.action === 'event' && ['weekly', 'monthly'].includes(event.recurrence) && event.active && event.showInFooter)
     .sort((a, b) => a.weekday - b.weekday || compareEvents(a, b));
 }

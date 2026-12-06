@@ -28,6 +28,8 @@ Events use five comma-separated fields in this order.
 
 A weekly entry can read `active, Wednesday, 06:30 PM, Bible Study, yes`. Monthly rules include `1st Sunday`, `last Saturday`, and `2nd & 4th & 5th Sunday`. A one-time event uses a date and `no` in the last field.
 
+Annual calendar entries use `New Year`, `Easter`, `Christmas Eve`, `Christmas`, `last Thursday of November`, `Daylight Saving Begins`, or `Daylight Saving Ends` in the When field. These rules calculate each year's dates automatically. Easter follows the Gregorian calendar. Thanksgiving uses the last Thursday of November as requested for this church calendar. Clock changes follow the current U.S. rules: the second Sunday in March and first Sunday in November at 2:00 AM local time. Annual entries use `no` in the regular schedule field. Edit their titles or active status in `church/events.csv`, or remove the row to remove that observance. A dated cancellation can also target one annual occurrence by its exact title.
+
 To cancel one meeting, keep the weekly entry active and add `cancel, 11/04/26, , Bible Study, no`. The title must match the ordinary event. An empty time cancels matching events with that title on that date. Supply a time to select one occurrence when that title is used more than once. The usual weekly schedule continues to display its regular time. A dated notice appears on Home and Visit & Contact during the rolling upcoming period.
 
 `inactive` and `cancelled` display an event as canceled. Remove a row when it should no longer appear on its date. One-time events use `no` for the regular schedule field. The calendar, upcoming list, and home rotation share this event data.

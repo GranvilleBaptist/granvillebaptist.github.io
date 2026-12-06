@@ -30,6 +30,14 @@ active, Wednesday, 06:30 PM, Bible Study, yes
 active, Monday, 06:00 PM, Corporate Prayer, yes
 active, Saturday, 09:00 AM, Men's Breakfast @ Pine Grove, yes
 
+active, New Year, , New Year's Day, no
+active, Easter, , Easter Sunday, no
+active, Christmas Eve, , Christmas Eve, no
+active, Christmas, , Christmas Day, no
+active, last Thursday of November, , Thanksgiving, no
+active, Daylight Saving Begins, 02:00 AM, Daylight Saving Time Begins — Set Clocks Forward One Hour, no
+active, Daylight Saving Ends, 02:00 AM, Daylight Saving Time Ends — Set Clocks Back One Hour, no
+
 # One-time events:
 inactive, 03/01/26, 08:00 AM, Church Member Class, no
 inactive, 05/17/26, , Baptism Mettowee River After Church, no
