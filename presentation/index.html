@@ -33,6 +33,6 @@ sitemap: false
   </aside>
   <noscript><p class="noscript">Enable JavaScript to play the presentation.</p></noscript>
   <script id="church-brand" type="application/json">{"title":{{ home.welcome | default: site.title | jsonify }},"eyebrow":{{ home.eyebrow | default: 'Welcome' | jsonify }},"tagline":{{ home.tagline | default: '' | jsonify }}}</script>
-  <script type="module" src="{{ '/presentation/presentation.mjs' | relative_url }}"></script>
+  <script type="module" src="{{ '/presentation/presentation.mjs' | relative_url }}?v=20261220-gallery"></script>
 </body>
 </html>

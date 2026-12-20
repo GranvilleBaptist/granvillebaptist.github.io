@@ -1,4 +1,4 @@
-import { reconcileSlides } from './data.mjs';
+import { reconcileSlides } from './data.mjs?v=20261220-gallery';
 
 export class Playback {
   constructor(slides, show, { now = () => performance.now(), setTimer = (callback, delay) => setTimeout(callback, delay), clearTimer = timer => clearTimeout(timer) } = {}) {

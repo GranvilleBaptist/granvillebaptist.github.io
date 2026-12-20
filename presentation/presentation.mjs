@@ -1,5 +1,5 @@
-import { buildSlides, ContentStore } from './data.mjs';
-import { Playback } from './playback.mjs';
+import { buildSlides, ContentStore } from './data.mjs?v=20261220-gallery';
+import { Playback } from './playback.mjs?v=20261220-gallery';
 import { churchToday } from '../assets/js/upcoming.mjs';
 
 const photoDirectory = new URL('../photos/gallery/', import.meta.url);
