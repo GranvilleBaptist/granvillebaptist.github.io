@@ -4,7 +4,7 @@ import { parseChurchInfo } from '../assets/js/site.mjs';
 import { parsePhotoManifest } from '../assets/js/gallery.mjs';
 import { churchToday, upcomingDays } from '../assets/js/upcoming.mjs';
 
-export const DURATIONS = Object.freeze({ welcome: 10000, verse: 30000, news: 15000, events: 15000, special: 20000, missions: 15000, photo: 10000 });
+export const DURATIONS = Object.freeze({ welcome: 10000, verse: 15000, news: 10000, events: 10000, special: 10000, missions: 10000, photo: 5000 });
 const fullDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'full', timeZone: 'UTC' });
 const siteRoot = new URL('../', import.meta.url);
 
@@ -67,32 +67,7 @@ export function buildSlides(snapshot, today = churchToday()) {
     if ((index + 1) % 3 === 0) textSlides.push(...verses.map(verseSlide => ({ ...verseSlide, id: `${verseSlide.id}:return:${index}` })));
   });
   if (updates.length && updates.length % 3) textSlides.push(...verses.map(slide => ({ ...slide, id: `${slide.id}:return:end` })));
-  const slides = [];
-  textSlides.forEach((slide, index) => {
-    slides.push(slide);
-    if (photos.length && slide.kind !== 'welcome') slides.push({ id: `photo:${index}`, kind: 'photo', duration: DURATIONS.photo });
-  });
-  if (photos.length && slides.length === 1) slides.push({ id: 'photo:only', kind: 'photo', duration: DURATIONS.photo });
-  return slides;
-}
-
-export class PhotoQueue {
-  constructor() { this.seen = new Set(); this.last = ''; }
-  next(photos) {
-    if (!photos.length) return '';
-    const available = new Set(photos);
-    this.seen = new Set([...this.seen].filter(name => available.has(name)));
-    let remaining = photos.filter(name => !this.seen.has(name));
-    if (!remaining.length) {
-      this.seen.clear();
-      remaining = photos.filter(name => name !== this.last);
-      if (!remaining.length) remaining = photos;
-    }
-    const next = remaining[0];
-    this.seen.add(next);
-    this.last = next;
-    return next;
-  }
+  return textSlides.concat(photos.map(photo => ({ id: `photo:${photo}`, kind: 'photo', photo, duration: DURATIONS.photo })));
 }
 
 export function reconcileSlides(previous, next, index) {

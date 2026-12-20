@@ -1,5 +1,11 @@
 # Pre-deployment verification
 
+## Grouped-gallery timing update
+
+The gallery now plays as one continuous block after the text slides, with one slide per ready image in manifest order. Photo slides last five seconds, verse slides fifteen seconds, and every other slide ten seconds. Text slides use the royal purple background so photo appearances remain together.
+
+`node --test presentation/tests/*.test.mjs`: 13 passed, zero failed. Checks include the exact timing boundaries, gallery order, empty and single-image galleries, newly added or removed images, photo preloading failures, and retaining a current photo and its remaining time during a refresh. JavaScript syntax checks also pass. This revision changes the slide sequence and durations; the stylesheet and public website remain unchanged. The original screen-size verification below remains the record of the initial presentation layout.
+
 Prepared on December 20, 2026 against repository commit `7737d653e8fda1f6a5644a549fd57b92d9ff7426`.
 
 ## Automated checks

@@ -1,4 +1,4 @@
-import { buildSlides, ContentStore, PhotoQueue } from './data.mjs';
+import { buildSlides, ContentStore } from './data.mjs';
 import { Playback } from './playback.mjs';
 import { churchToday } from '../assets/js/upcoming.mjs';
 
@@ -86,10 +86,8 @@ export function startPresentation() {
   try { brand = JSON.parse(document.getElementById('church-brand').textContent); } catch {}
   const store = new ContentStore({ brand, parseWelcome: parseWelcomeHTML });
   const pool = new PhotoPool();
-  const photoQueue = new PhotoQueue();
   let snapshot = store.snapshot;
   let active;
-  let activePhoto = '';
   let cleanupTransition;
   let idleTimer;
   let animationFrame;
@@ -100,26 +98,22 @@ export function startPresentation() {
   function say(message) { status.textContent = message; }
   function fit() { const content = active?.querySelector('.slide-content'); if (content) fitText(content); }
 
-  function render(slide, { update = false } = {}) {
+  function render(slide) {
     if (!active) stage.replaceChildren();
     const panel = element('section', 'slide');
     panel.dataset.kind = slide.kind;
     panel.dataset.slideId = slide.id;
     panel.setAttribute('aria-label', slide.label || 'Church photo');
     const ready = pool.ready(snapshot.photos);
-    let photo = update ? activePhoto : '';
-    if (!update && ['welcome', 'verse', 'photo'].includes(slide.kind)) photo = photoQueue.next(ready);
-    if (!ready.includes(photo)) photo = '';
+    const photo = slide.kind === 'photo' && ready.includes(slide.photo) ? slide.photo : '';
     const url = pool.url(photo);
     if (url) {
-      const image = element('img', slide.kind === 'photo' ? 'slide-photo' : 'slide-background');
-      image.alt = slide.kind === 'photo' ? 'Photograph from the church gallery' : '';
+      const image = element('img', 'slide-photo');
+      image.alt = 'Photograph from the church gallery';
       image.src = url;
       image.addEventListener('error', () => image.remove(), { once: true });
       panel.append(image);
-      if (slide.kind !== 'photo') panel.append(element('div', 'shade'));
     }
-    activePhoto = photo;
     if (slide.kind !== 'photo' || !url) {
       const content = element('div', 'slide-content');
       if (slide.label) content.append(element('p', 'eyebrow', slide.label + (slide.page ? ` · ${slide.page}` : '')));

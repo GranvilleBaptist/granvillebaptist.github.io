@@ -31,13 +31,13 @@ Keep translation attribution in the scripture reference, for example `1 John 4:9
 
 Active news with `news_date.EXACT TITLE,YYYY-MM-DD` disappears after that date, following the public home bulletin's rule. Related news identified by `news_event.EXACT TITLE,EXACT EVENT TITLE` is omitted while its event is covered by the upcoming schedule, including cancellations. Titles containing missions, outreach, or tithe supply the missions slide. Change the existing monthly missions announcement as usual; the current data does not encode a month or expiry for that item.
 
-For a photo to appear, add its exact filename to the existing `photos/gallery/photos.json`, just as for the main gallery. Uploading an unlisted file alone does not add it to either gallery. New listed photos are incorporated at the next refresh. Portrait and landscape photos retain their proportions. Dedicated photo slides contain the whole image, with empty margins where needed; text backgrounds may crop while preserving proportions and have a dark overlay. Automatic selection uses every loaded photograph before repeating, counting both background and photo-slide appearances. Manual backward navigation can revisit photos.
+For a photo to appear, add its exact filename to the existing `photos/gallery/photos.json`, just as for the main gallery. Uploading an unlisted file alone does not add it to either gallery. New listed photos are incorporated at the next refresh. Portrait and landscape photos retain their proportions. Dedicated photo slides contain the whole image, with empty margins where needed. Every loaded photograph appears once in manifest order in one continuous gallery block after the text slides. Text slides use the royal purple background, keeping all photographs together. Manual backward navigation can revisit photos.
 
 ## Rotation and updates
 
-Welcome: 10 seconds. Verse: 30 seconds. News and ordinary event groups: 15 seconds. Highlighted announcements, dated special events and cancellation groups: 20 seconds. Missions: 15 seconds. Photos: 10 seconds.
+Verse: 15 seconds. Photos: 5 seconds each. Welcome, news, event groups, highlighted announcements, dated special events, cancellations and missions: 10 seconds each.
 
-Photos alternate with text slides. The verse returns after every three announcement/event groups and at the end of the update sequence. Long text is split into consecutive pages with the same attribution and fitted to the available space. Playback repeats indefinitely.
+The photos play together in one gallery block at the end of each presentation cycle. The verse returns after every three announcement/event groups and at the end of the update sequence, before the gallery. Long text is split into consecutive pages with the same attribution and fitted to the available space. Playback repeats indefinitely.
 
 The presentation uses the existing `upcomingDays` helper: New York's current civil date through seven days ahead, inclusive. At most ten event occurrences are included; cancellations take priority when the period is busy. Events are grouped by date, at most three per slide. Both a canceled regular meeting and its replacement event can appear together.
 

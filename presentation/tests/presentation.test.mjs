@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildSlides, ContentStore, DURATIONS, PhotoQueue, splitText } from '../data.mjs';
+import { buildSlides, ContentStore, DURATIONS, splitText } from '../data.mjs';
 import { Playback } from '../playback.mjs';
 import { PhotoPool } from '../presentation.mjs';
 import { parseEvents } from '../../assets/js/events.mjs';
@@ -34,12 +34,14 @@ test('real sources supply verse, missions, grouped updates and one-week cancella
   }
 });
 
-test('photos are interspersed, the verse returns regularly, and durations match the brief', () => {
+test('photos form one complete gallery block, the verse returns regularly, and durations match the brief', () => {
   const deck = buildSlides(live(), today);
-  assert.deepEqual(DURATIONS, {welcome:10000,verse:30000,news:15000,events:15000,special:20000,missions:15000,photo:10000});
+  assert.deepEqual(DURATIONS, {welcome:10000,verse:15000,news:10000,events:10000,special:10000,missions:10000,photo:5000});
   assert.ok(deck.filter(slide => slide.kind === 'verse').length >= 2);
-  assert.ok(deck.some(slide => slide.kind === 'photo'));
-  for (let index = 1; index < deck.length; index++) assert.ok(!(deck[index].kind === 'photo' && deck[index - 1].kind === 'photo'));
+  const firstPhoto = deck.findIndex(slide => slide.kind === 'photo');
+  assert.ok(firstPhoto > 0);
+  assert.deepEqual(deck.slice(firstPhoto).map(slide => slide.photo), live().photos);
+  assert.ok(deck.slice(firstPhoto).every(slide => slide.kind === 'photo'));
   let updates = 0;
   for (const slide of deck) {
     if (slide.kind === 'verse') updates = 0;
@@ -49,14 +51,16 @@ test('photos are interspersed, the verse returns regularly, and durations match 
   }
 });
 
-test('photo order uses every available image before repeating, including newly added images', () => {
-  const queue = new PhotoQueue();
-  const photos = ['a', 'b', 'c'];
-  assert.deepEqual(Array.from({length: 6}, () => queue.next(photos)), ['a','b','c','a','b','c']);
-  assert.equal(queue.next([...photos, 'new']), 'new');
-  assert.equal(queue.next([]), '');
-  assert.equal(queue.next(['only']), 'only');
-  assert.equal(queue.next(['only']), 'only');
+test('gallery uses every available image once in manifest order, including new or removed images', () => {
+  const data = live();
+  const gallery = value => buildSlides(value, today).filter(slide => slide.kind === 'photo');
+  const original = gallery(data);
+  assert.deepEqual(original.map(slide => slide.photo), data.photos);
+  assert.equal(new Set(original.map(slide => slide.id)).size, data.photos.length);
+  assert.deepEqual(gallery({...data,photos:[...data.photos,'new.JPG']}).map(slide=>slide.photo), [...data.photos,'new.JPG']);
+  assert.deepEqual(gallery({...data,photos:[]}), []);
+  assert.deepEqual(gallery({...data,photos:['only.JPG']}).map(slide=>slide.photo), ['only.JPG']);
+  assert.deepEqual(gallery({...data,photos:data.photos.slice(1)}).map(slide=>slide.id), original.slice(1).map(slide=>slide.id));
 });
 
 test('empty sources still produce a playable welcome and remove optional slides', () => {
@@ -150,6 +154,37 @@ test('unchanged refresh preserves current slide and countdown; changed or remove
   player.update(sequence.slice(1)); assert.equal(player.current.id,'b'); assert.equal(player.timeLeft,30000);
   player.togglePause(); player.move(1); assert.equal(player.current.id,'c'); assert.equal(time.timers.size,0);
   player.suspend(true); player.togglePause(); assert.equal(time.timers.size,0); player.suspend(false); assert.equal(time.timers.size,1);
+  player.dispose();
+});
+
+test('grouped gallery advances every five seconds and retains the current photo through a refresh', () => {
+  const data = live();
+  const deck = buildSlides(data, today);
+  const time = clock();
+  const player = new Playback(deck, () => {}, time);
+  while (player.current.kind !== 'photo') player.move(1);
+  assert.equal(player.current.photo, data.photos[0]);
+  time.tick(4999);
+  assert.equal(player.current.photo, data.photos[0]);
+  time.tick(1);
+  assert.equal(player.current.photo, data.photos[1]);
+  time.tick(2000);
+  player.update(buildSlides({...data, photos:[...data.photos, 'new.JPG']}, today));
+  assert.equal(player.current.photo, data.photos[1]);
+  assert.equal(player.timeLeft, 3000);
+  time.tick(3000);
+  assert.equal(player.current.photo, data.photos[2]);
+  time.tick(5000);
+  assert.equal(player.current.photo, 'new.JPG');
+  time.tick(5000);
+  assert.equal(player.current.kind, 'welcome');
+  time.tick(10000);
+  assert.equal(player.current.kind, 'verse');
+  time.tick(14999);
+  assert.equal(player.current.kind, 'verse');
+  time.tick(1);
+  assert.equal(player.current.kind, 'missions');
+  assert.equal(player.timeLeft, 10000);
   player.dispose();
 });
 
