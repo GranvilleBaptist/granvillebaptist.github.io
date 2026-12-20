@@ -1,0 +1,38 @@
+---
+layout: null
+permalink: /presentation/
+sitemap: false
+---
+{% assign home = site.pages | where: 'page_type', 'home' | first %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>Before Service · {{ site.title | escape }}</title>
+  <link rel="stylesheet" href="{{ '/presentation/presentation.css' | relative_url }}">
+</head>
+<body>
+  <main id="stage" aria-label="Before-service presentation" aria-roledescription="slideshow">
+    <section class="slide active" data-kind="welcome">
+      <div class="slide-content"><p class="eyebrow">Welcome</p><h1>{{ home.welcome | default: site.title | escape }}</h1><p>{{ home.tagline | escape }}</p></div>
+    </section>
+  </main>
+  <div class="progress" aria-hidden="true"><div id="progress-fill"></div></div>
+  <aside id="controls" aria-label="Presentation controls">
+    <div class="buttons">
+      <button type="button" data-action="previous" title="Previous slide (Left arrow)">Previous</button>
+      <button type="button" data-action="pause" title="Pause or resume (Space)" aria-pressed="false">Pause</button>
+      <button type="button" data-action="next" title="Next slide (Right arrow)">Next</button>
+      <button type="button" data-action="fullscreen" title="Toggle fullscreen (F)">Fullscreen</button>
+      <button type="button" data-action="restart" title="Restart (Home)">Restart</button>
+      <button type="button" data-action="refresh" title="Refresh data (R)">Refresh</button>
+    </div>
+    <p id="operator-status" role="status" aria-live="polite">Loading church updates…</p>
+  </aside>
+  <noscript><p class="noscript">Enable JavaScript to play the presentation.</p></noscript>
+  <script id="church-brand" type="application/json">{"title":{{ home.welcome | default: site.title | jsonify }},"eyebrow":{{ home.eyebrow | default: 'Welcome' | jsonify }},"tagline":{{ home.tagline | default: '' | jsonify }}}</script>
+  <script type="module" src="{{ '/presentation/presentation.mjs' | relative_url }}"></script>
+</body>
+</html>

@@ -1,0 +1,165 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { buildSlides, ContentStore, DURATIONS, PhotoQueue, splitText } from '../data.mjs';
+import { Playback } from '../playback.mjs';
+import { PhotoPool } from '../presentation.mjs';
+import { parseEvents } from '../../assets/js/events.mjs';
+import { parseNews, parseVerse } from '../../assets/js/news.mjs';
+import { parseChurchInfo } from '../../assets/js/site.mjs';
+
+const read = name => readFileSync(new URL(`../../church/${name}`, import.meta.url), 'utf8');
+const today = new Date(Date.UTC(2026, 11, 20));
+const live = () => ({ brand: { title: 'Granville Baptist Church', tagline: 'Grow | Believe | Change.' }, info: parseChurchInfo(read('church-info.csv')), events: parseEvents(read('events.csv')), news: parseNews(read('news.csv')), verse: parseVerse(read('verseoftheweek.csv')), photos: ['img1.JPG', 'img2.JPG', 'img3.JPG'] });
+
+test('real sources supply verse, missions, grouped updates and one-week cancellations', () => {
+  const deck = buildSlides(live(), today);
+  assert.equal(deck[0].kind, 'welcome');
+  assert.equal(deck[1].reference, 'Hebrews 10:23');
+  assert.ok(deck.some(slide => slide.kind === 'missions' && slide.body.includes('Women’s Outreach')));
+  assert.ok(!deck.some(slide => slide.body?.includes('11/15')));
+  assert.ok(!deck.some(slide => slide.title === 'Join us for Bible Study'));
+  const rows = deck.flatMap(slide => slide.rows || []);
+  assert.ok(rows.length <= 10);
+  assert.ok(rows.some(event => event.sourceTitle === 'Bible Study' && event.canceled && event.date === '2026-12-23'));
+  assert.ok(rows.some(event => event.sourceTitle === 'Corporate Prayer' && event.canceled));
+  assert.ok(rows.some(event => event.title === 'Pot Blessing Meal' && event.canceled));
+  assert.ok(rows.some(event => event.title === 'Blue Christmas' && event.time === '6:30 PM'));
+  assert.ok(rows.some(event => event.title === 'Christmas Candlelight Service' && event.time === '7:30 PM'));
+  assert.ok(rows.every(event => event.date >= '2026-12-20' && event.date <= '2026-12-27'));
+  for (const slide of deck.filter(slide => slide.rows)) {
+    assert.ok(slide.rows.length <= 3);
+    assert.equal(new Set(slide.rows.map(row => row.date)).size, 1);
+    if (slide.rows.some(row => row.canceled)) assert.equal(slide.label, 'Schedule Update');
+  }
+});
+
+test('photos are interspersed, the verse returns regularly, and durations match the brief', () => {
+  const deck = buildSlides(live(), today);
+  assert.deepEqual(DURATIONS, {welcome:10000,verse:30000,news:15000,events:15000,special:20000,missions:15000,photo:10000});
+  assert.ok(deck.filter(slide => slide.kind === 'verse').length >= 2);
+  assert.ok(deck.some(slide => slide.kind === 'photo'));
+  for (let index = 1; index < deck.length; index++) assert.ok(!(deck[index].kind === 'photo' && deck[index - 1].kind === 'photo'));
+  let updates = 0;
+  for (const slide of deck) {
+    if (slide.kind === 'verse') updates = 0;
+    else if (!['welcome', 'photo'].includes(slide.kind)) updates++;
+    assert.ok(updates <= 3);
+    assert.equal(slide.duration, DURATIONS[slide.kind]);
+  }
+});
+
+test('photo order uses every available image before repeating, including newly added images', () => {
+  const queue = new PhotoQueue();
+  const photos = ['a', 'b', 'c'];
+  assert.deepEqual(Array.from({length: 6}, () => queue.next(photos)), ['a','b','c','a','b','c']);
+  assert.equal(queue.next([...photos, 'new']), 'new');
+  assert.equal(queue.next([]), '');
+  assert.equal(queue.next(['only']), 'only');
+  assert.equal(queue.next(['only']), 'only');
+});
+
+test('empty sources still produce a playable welcome and remove optional slides', () => {
+  assert.deepEqual(buildSlides({}, today).map(slide => slide.kind), ['welcome']);
+  const data = live();
+  data.verse = null; data.events = []; data.news = []; data.photos = [];
+  assert.deepEqual(buildSlides(data, today).map(slide => slide.kind), ['welcome']);
+});
+
+test('verse attribution is preserved and long content is paginated without losing words', () => {
+  const source = 'A long verse with many words. '.repeat(100).trim();
+  const data = {...live(), verse: {title: '1 John 4:9 (ESV)', body: source}, info:new Map([['verse.translation','ESV']])};
+  const verses = buildSlides(data, today).filter(slide => slide.kind === 'verse' && !slide.id.includes('return'));
+  assert.ok(verses.length > 1);
+  assert.ok(verses.every(slide => slide.reference === '1 John 4:9 (ESV)'));
+  assert.equal(verses.map(slide => slide.body).join(' '), source);
+  assert.equal(splitText('<img onerror=alert(1)>')[0], '<img onerror=alert(1)>');
+});
+
+test('expiry follows the New York civil day and a returning schedule replaces last week’s cancellation', () => {
+  const data = live();
+  const deck = buildSlides(data, new Date(Date.UTC(2026,11,28)));
+  const rows = deck.flatMap(slide => slide.rows || []);
+  assert.ok(!rows.some(row => row.title === 'Blue Christmas' || row.title === 'Christmas Candlelight Service'));
+  assert.ok(rows.some(row => row.title === 'Corporate Prayer' && !row.canceled));
+});
+
+test('ten-event cap gives cancellations priority even during a busy week', () => {
+  const data = live();
+  data.events = parseEvents(Array.from({length:15},(_,i)=>`active, 12/20/26, 09:00 AM, Busy ${i}, no`).join('\n')+'\nactive, Wednesday, 06:30 PM, Study, no\ncancel, 12/23/26, , Study, no');
+  const rows = buildSlides(data,today).flatMap(slide=>slide.rows||[]);
+  assert.equal(rows.length,10);
+  assert.ok(rows.some(row=>row.sourceTitle==='Study'&&row.canceled));
+});
+
+test('data refresh bypasses the shared lifetime cache, retains failures, and accepts intentional empty files', async () => {
+  let fail = false;
+  let empty = false;
+  let title = 'First';
+  let requests = 0;
+  const content = { 'events.csv': 'active, Monday, 06:00 PM, Prayer, yes', 'news.csv': () => `active, ${title}, Message`, 'verseoftheweek.csv':'John 3:16 (ESV), A verse', 'church-info.csv':'address, One\nphone, 555\nemail, hello@example.test', 'photos.json':'["img1.JPG"]' };
+  const store = new ContentStore({ fetcher: async (url, options) => {
+    requests++; assert.equal(options.cache,'no-cache');
+    if (fail) throw new Error('Offline');
+    const item = content[String(url).split('/').at(-1)];
+    return {ok:true,text:async()=> empty ? '' : typeof item==='function'?item():item};
+  }});
+  await store.refresh();
+  assert.equal(store.snapshot.news[0].title,'First');
+  title='Second';
+  await store.refresh();
+  assert.equal(store.snapshot.news[0].title,'Second');
+  fail=true;
+  assert.equal((await store.refresh()).failed.length,5);
+  assert.equal(store.snapshot.news[0].title,'Second');
+  fail=false; empty=true;
+  await store.refresh();
+  assert.deepEqual(store.snapshot.news,[]); assert.equal(store.snapshot.verse,null); assert.deepEqual(store.snapshot.photos,[]);
+  assert.equal(requests,20);
+});
+
+test('overlapping refresh requests share one operation and malformed CSV keeps the last good data', async () => {
+  let body='active, News, Body'; let count=0;
+  const store=new ContentStore({fetcher:async url=>{count++;return {ok:true,text:async()=>String(url).includes('news.csv')?body:String(url).includes('photos.json')?'[]':''};}});
+  const first=store.refresh(); assert.equal(store.refresh(),first); await first;
+  assert.equal(count,5);
+  body='invalid'; await store.refresh(); assert.equal(store.snapshot.news[0].title,'News');
+});
+
+function clock() {
+  let now=0, id=0; const timers=new Map();
+  return { now:()=>now, setTimer:(fn,ms)=>{timers.set(++id,{fn,at:now+ms});return id;},clearTimer:id=>timers.delete(id),
+    tick(ms){ const target=now+ms; while(true){const first=[...timers].sort((a,b)=>a[1].at-b[1].at)[0];if(!first||first[1].at>target)break;now=first[1].at;timers.delete(first[0]);first[1].fn();}now=target;},timers };
+}
+const sequence=[{id:'a',duration:10000},{id:'b',duration:30000},{id:'c',duration:15000}];
+
+test('playback loops indefinitely, moves both ways, restarts and preserves pause remainder', () => {
+  const time=clock(); const shown=[]; const player=new Playback(sequence,slide=>shown.push(slide.id),time);
+  time.tick(4000); player.togglePause(); time.tick(60000); assert.equal(player.current.id,'a');
+  assert.equal(player.timeLeft,6000); player.togglePause(); time.tick(6000); assert.equal(player.current.id,'b');
+  player.move(-1); assert.equal(player.current.id,'a'); player.move(-1); assert.equal(player.current.id,'c');
+  player.restart(); assert.equal(player.current.id,'a');
+  time.tick(55000*4); assert.equal(player.current.id,'a');
+  player.dispose(); assert.equal(time.timers.size,0);
+});
+
+test('unchanged refresh preserves current slide and countdown; changed or removed content reconciles safely', () => {
+  const time=clock(); let rendered=0; const player=new Playback(sequence,()=>rendered++,time);
+  time.tick(4000); player.update(structuredClone(sequence)); assert.equal(rendered,1); assert.equal(player.timeLeft,6000);
+  player.update([{...sequence[0],body:'Updated'},...sequence.slice(1)]); assert.equal(player.timeLeft,6000); assert.equal(rendered,2);
+  player.update(sequence.slice(1)); assert.equal(player.current.id,'b'); assert.equal(player.timeLeft,30000);
+  player.togglePause(); player.move(1); assert.equal(player.current.id,'c'); assert.equal(time.timers.size,0);
+  player.suspend(true); player.togglePause(); assert.equal(time.timers.size,0); player.suspend(false); assert.equal(time.timers.size,1);
+  player.dispose();
+});
+
+test('photo preloading isolates missing images and does not reload known good photographs', async () => {
+  let loads=0;
+  const pool=new PhotoPool({makeImage:()=>({set src(value){this._src=value;loads++;queueMicrotask(()=>value.includes('missing')?this.onerror():this.onload());},get src(){return this._src;}})});
+  await pool.sync(['a.JPG','missing.JPG','b.JPG']);
+  assert.deepEqual(pool.ready(['a.JPG','missing.JPG','b.JPG']),['a.JPG','b.JPG']);
+  assert.equal(loads,3);
+  await pool.sync(['a.JPG','b.JPG','new.JPG']); assert.equal(loads,4);
+  assert.deepEqual(pool.ready(['new.JPG']),['new.JPG']);
+  pool.dispose();
+});
