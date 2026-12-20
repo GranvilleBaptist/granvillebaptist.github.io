@@ -188,6 +188,7 @@ export function startPresentation() {
     pauseButton.textContent = playback.paused ? 'Resume' : 'Pause';
     pauseButton.setAttribute('aria-pressed', String(playback.paused));
     if (playback.paused) say('Paused. Press Space to resume.');
+    else say('Playing. F: fullscreen · Space: pause · arrows: change slide');
   }
   async function fullscreen() {
     try {
